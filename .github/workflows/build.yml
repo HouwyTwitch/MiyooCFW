@@ -4,6 +4,11 @@ name: Build
 # Run on changes (including automated ones from the update job), allow manual triggering from the Actions tab
 on:
   push:
+    branches:
+      - '**'
+    tags:
+      - '**'
+      - '!*-v90*' # V90 releases are made by v90-release.yml from an existing build
     paths-ignore:
       - '*.md'
       - '*.txt'
