@@ -1,12 +1,12 @@
 name: V90 Release
 
-# Publishes a GitHub release with a MiyooCFW SD card image preset for PowKiddy V90,
+# Fills a GitHub release with a MiyooCFW SD card image preset for PowKiddy V90,
 # made from an existing MiyooCFW CI build (no firmware rebuild needed).
-# Runs when a tag like "2.0.0-v90-eba612c" is pushed, or by hand from the Actions tab.
+# Runs when a release whose tag contains "-v90" (e.g. "2.0.0-v90-eba612c") is
+# published on GitHub (files are added to it), or by hand from the Actions tab.
 on:
-  push:
-    tags:
-      - '*-v90*'
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       tag:
@@ -25,6 +25,7 @@ env:
 
 jobs:
   release:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.release.tag_name, '-v90')
     runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v4
@@ -58,11 +59,15 @@ jobs:
     - name: Publish release
       env:
         GH_TOKEN: ${{ github.token }}
-        TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event.release.tag_name }}
       run: |
-        gh release create "$TAG" out/*.zip out/SHA256SUMS.txt \
-          --repo "$GITHUB_REPOSITORY" \
-          --target "$GITHUB_SHA" \
-          --title "MiyooCFW 2.0.0 Beta (${UPSTREAM_SHA}) for PowKiddy V90" \
-          --notes-file .github/release-notes-v90.md \
-          --latest
+        TITLE="MiyooCFW 2.0.0 Beta (${UPSTREAM_SHA}) for PowKiddy V90"
+        if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          gh release upload "$TAG" out/*.zip out/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TITLE" \
+            --notes-file .github/release-notes-v90.md --latest
+        else
+          gh release create "$TAG" out/*.zip out/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "$TITLE" \
+            --notes-file .github/release-notes-v90.md --latest
+        fi
